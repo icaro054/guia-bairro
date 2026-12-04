@@ -6,6 +6,12 @@ venv/
 .env
 .env.*
 !.env.example
+instance/
+**/instance/
+*.db
+*.db-*
+*.sqlite*
+node_modules/
 frontend/node_modules/
 frontend/dist/
 frontend/.env.local

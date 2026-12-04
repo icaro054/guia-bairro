@@ -3,6 +3,8 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import AppShell from "./components/AppShell";
 import PrivateRoute from "./components/PrivateRoute";
 import CheckinReviewFormPage from "./pages/CheckinReviewFormPage";
+import ChatListPage from "./pages/ChatListPage";
+import ChatPage from "./pages/ChatPage";
 import EstablishmentPage from "./pages/EstablishmentPage";
 import FeedPage from "./pages/FeedPage";
 import LoginPage from "./pages/LoginPage";
@@ -21,6 +23,8 @@ export default function App() {
           <Route path="/" element={<Navigate to="/feed" replace />} />
           <Route path="/feed" element={<FeedPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/chats" element={<ChatListPage />} />
+          <Route path="/chats/:id" element={<ChatPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/users/:id" element={<ProfilePage />} />
           <Route path="/establishments/:id" element={<EstablishmentPage />} />

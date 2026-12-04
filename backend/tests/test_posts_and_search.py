@@ -208,7 +208,11 @@ def test_establishment_posts_and_case_insensitive_search(client, mock_media):
 
 
 def test_media_service_checks_type_and_size():
-    from app.services.media_service import MediaValidationError, upload_image
+    from app.services.media_service import (
+        MediaTooLargeError,
+        MediaValidationError,
+        upload_image,
+    )
 
     valid_image = FileStorage(
         stream=BytesIO(b"\x89PNG\r\n\x1a\nvalid"),
@@ -224,8 +228,28 @@ def test_media_service_checks_type_and_size():
         stream=BytesIO(b"\x89PNG\r\n\x1a\n" + b"x" * (5 * 1024 * 1024)),
         filename="large.png",
     )
-    with pytest.raises(MediaValidationError, match="5 MB"):
+    with pytest.raises(MediaTooLargeError, match="5 MB"):
         upload_image(oversized, uploader=lambda *_args, **_kwargs: pytest.fail("upload should not happen"))
+
+
+def test_oversized_post_image_returns_413(client):
+    from app.services.media_service import MAX_IMAGE_SIZE
+
+    register(client, "MERCHANT", "merchant@example.com", "Merchant")
+    response = client.post(
+        "/api/posts",
+        headers=headers(token_for(client, "merchant@example.com")),
+        data={
+            "caption": "Imagem acima do limite",
+            "image": (BytesIO(b"\x89PNG\r\n\x1a\n" + b"x" * MAX_IMAGE_SIZE), "large.png"),
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 413
+    assert response.get_json() == {
+        "message": "A requisição excede o tamanho permitido."
+    }
 
 
 def test_protected_feed_and_search_require_jwt(client):

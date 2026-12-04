@@ -31,8 +31,8 @@ Todas as tabelas usam `UUID` como chave primária (`id`) e timestamps em UTC.
 4. **`post_likes`**: `id`, `post_id` (FK -> `posts.id`), `user_id` (FK -> `users.id`), `created_at`. **Constraint:** `UNIQUE(post_id, user_id)`.
 5. **`post_comments`**: `id`, `post_id` (FK -> `posts.id`), `user_id` (FK -> `users.id`), `content` (TEXT), `created_at`.
 6. **`checkins_reviews`**: `id`, `establishment_id` (FK -> `establishments.id`, cascade delete), `user_id` (FK -> `users.id`), `entry_type` (`REVIEW` ou `CHECKIN`), `rating` (INT 1..5, obrigatório para avaliação e opcional para check-in), `comment` (TEXT obrigatório), `photo_url` (NOT NULL), `created_at`.
-7. **`conversations`**: `id`, `user_id` (FK -> `users.id`), `establishment_id` (FK -> `establishments.id`), `updated_at`. **Constraint:** `UNIQUE(user_id, establishment_id)`.
-8. **`messages`**: `id`, `conversation_id` (FK -> `conversations.id`), `sender_id` (FK -> `users.id`), `content` (TEXT), `is_read` (BOOL, default False), `created_at`.
+7. **`conversations`**: `id` (UUID string), `user_id` (FK -> `users.id`), `establishment_id` (FK -> `establishments.id`, cascade delete), `created_at`, `updated_at`. **Constraint:** `UNIQUE(user_id, establishment_id)`, garantindo uma conversa por cliente e estabelecimento.
+8. **`messages`**: `id` (UUID string), `conversation_id` (FK -> `conversations.id`, cascade delete), `sender_id` (FK -> `users.id`), `content` (TEXT NOT NULL), `is_read` (BOOL, default False), `created_at`.
 
 ## 5. Contratos de API (REST + WebSockets)
 
@@ -65,13 +65,17 @@ Todas as tabelas usam `UUID` como chave primária (`id`) e timestamps em UTC.
 - Fotos aceitas: JPG/JPEG, PNG ou WEBP, até 5 MB, enviadas ao Cloudinary. Entradas sem nota não alteram a média nem a contagem; avaliações e check-ins permanecem separados do feed principal.
 
 ### Chat Direto
-- `GET /api/chats` — JWT. Lista conversas do usuário/comerciante.
-- `POST /api/chats` — JWT (`USER`). Body: `{ establishment_id }`. Cria ou retorna conversa existente.
-- `GET /api/chats/{id}/messages?page=1&limit=30` — JWT (somente participantes). Retorna histórico paginado.
+- `GET /api/chats` — JWT. Lista conversas em que o usuário é cliente ou dono do estabelecimento, por `updated_at DESC`, com `other_party` (`name`, `avatar_url`/`cover_url`, `establishment_id`), prévia de `last_message` e `unread_count`.
+- `POST /api/chats` — JWT (`USER`). Body: `{ "establishment_id": "..." }`. Cria conversa (`201`) ou retorna a existente (`200`); o dono não pode iniciar conversa com a própria loja.
+- `GET /api/chats/{id}/messages?page=1&limit=30` — JWT (somente participantes). Retorna mensagens persistidas em ordem cronológica; a primeira página contém as 30 mais recentes e páginas anteriores podem ser carregadas sob demanda.
+- `POST /api/chats/{id}/messages` — JWT (somente participantes). Body: `{ "content": "..." }`. Rejeita conteúdo vazio (`400`), persiste a mensagem, atualiza `conversations.updated_at`, emite `chat:new_message` para a sala e retorna `201`.
+- `PATCH /api/chats/{id}/read` — JWT (somente participantes). Marca como lidas as mensagens enviadas pela outra parte.
+- Usuário que não participa recebe `403` ao consultar histórico, enviar mensagem ou marcar leitura. O conteúdo é validado e persistido pelo mesmo `ChatService` usado no REST e no Socket.IO.
 - **WebSockets (Flask-SocketIO):**
   - Handshake autenticado via token JWT.
-  - `chat:join` (`{ conversation_id }`) — valida se usuário pertence à conversa antes de entrar na sala `chat_{id}`.
-  - `chat:send_message` (`{ conversation_id, content }`) — persiste no banco e emite `chat:new_message` para a sala.
+  - `chat:join` (`{ conversation_id }`) — valida participação antes de entrar na sala `chat_{id}`; caso contrário, emite erro e nega a entrada.
+  - `chat:leave` (`{ conversation_id }`) — sai da sala `chat_{id}`.
+  - `chat:send_message` (`{ conversation_id, content }`) — valida participação e conteúdo, persiste via `ChatService` e emite `chat:new_message` à sala com `id`, `conversation_id`, `sender_id`, `sender_name`, `content`, `is_read` e `created_at`.
 
 ## 6. Critérios de Aceitação (Gherkin)
 
@@ -89,5 +93,17 @@ Todas as tabelas usam `UUID` como chave primária (`id`) e timestamps em UTC.
 
 ### Cenário C — Isolamento do Chat Direto (RF10)
 - **Dado** um usuário autenticado que não faz parte da conversa `X`
-- **Quando** ele tenta acessar `GET /api/chats/X/messages` ou emitir `chat:join` para `X`
+- **Quando** ele tenta acessar o histórico, enviar mensagem ou marcar leitura em `X`, ou emitir `chat:join`/`chat:send_message` para `X`
 - **Então** a API deve negar o acesso (`403 Forbidden`).
+
+### Cenário D — Mensagem Direta Persistida (RF10)
+- **Dado** um usuário comum e o dono de um estabelecimento participantes de uma conversa
+- **Quando** qualquer participante envia uma mensagem não vazia pelo REST ou Socket.IO
+- **Então** a mensagem deve ser persistida, atualizar `updated_at` da conversa e ser recebida na sala `chat_{id}`; conteúdo vazio deve retornar `400` no REST ou erro no socket.
+
+## 7. Status da Fase 6
+- **Validação local concluída:** hardening, documentação, testes e migrações.
+- Back-end: `pytest` — 53 testes aprovados.
+- Front-end: Vitest — 6 testes aprovados; `npm run build` concluído sem warnings.
+- Migrações: aplicadas em PostgreSQL limpo até `0a97ebf24cbe (head)`.
+- **Pendente:** deploy e checklist pós-deploy no Render, que requerem acesso ao ambiente e às credenciais do projeto.

@@ -16,10 +16,16 @@ export function SocketProvider({ children }) {
       return undefined;
     }
 
-    const connection = io(import.meta.env.VITE_API_URL || "http://localhost:5000", {
+    const apiUrl = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
+    const connection = io(apiUrl, {
       autoConnect: false,
       auth: { token },
       transports: ["websocket", "polling"],
+      tryAllTransports: true,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
     });
     connection.connect();
     setSocket(connection);

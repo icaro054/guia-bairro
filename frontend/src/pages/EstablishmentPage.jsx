@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import CheckinReviewCard from "../components/CheckinReviewCard";
 import PostCard from "../components/PostCard";
@@ -11,6 +11,7 @@ import api from "../services/api";
 export default function EstablishmentPage() {
   const { id } = useParams();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const socket = useSocket();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -31,6 +32,7 @@ export default function EstablishmentPage() {
   const [entriesLoadingMore, setEntriesLoadingMore] = useState(false);
   const [entriesError, setEntriesError] = useState("");
   const [editing, setEditing] = useState(false);
+  const [startingChat, setStartingChat] = useState(false);
   const [message, setMessage] = useState(location.state?.notice || "");
 
   const setActiveTab = (tab) => {
@@ -172,6 +174,18 @@ export default function EstablishmentPage() {
     setEstablishment((current) => ({ ...current, ...data.establishment }));
   };
 
+  const startChat = async () => {
+    setStartingChat(true);
+    setMessage("");
+    try {
+      const { data } = await api.post("/api/chats", { establishment_id: establishment.id });
+      navigate(`/chats/${data.conversation.id}`);
+    } catch (error) {
+      setMessage(error.response?.data?.message || "Não foi possível iniciar a conversa.");
+      setStartingChat(false);
+    }
+  };
+
   if (!establishment) {
     return <section className="rounded-2xl bg-white p-6 text-center text-slate-600">{message || "Carregando estabelecimento..."}</section>;
   }
@@ -210,9 +224,19 @@ export default function EstablishmentPage() {
           {!isOwner && (
             <div className="mt-5 flex flex-wrap gap-3">
               {user?.role === "USER" && (
-                <Link to={`/establishments/${id}/review`} className="rounded-xl bg-amber-400 px-4 py-3 text-sm font-bold text-slate-950">
-                  Avaliar com Foto
-                </Link>
+                <>
+                  <Link to={`/establishments/${id}/review`} className="rounded-xl bg-amber-400 px-4 py-3 text-sm font-bold text-slate-950">
+                    Avaliar com Foto
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={startChat}
+                    disabled={startingChat}
+                    className="rounded-xl border border-teal-700 bg-white px-4 py-3 text-sm font-bold text-teal-700 disabled:opacity-50"
+                  >
+                    {startingChat ? "Abrindo conversa..." : "Conversar com a Loja"}
+                  </button>
+                </>
               )}
               <Link to={`/establishments/${id}/checkin`} className="rounded-xl bg-teal-700 px-4 py-3 text-sm font-bold text-white">
                 Fazer Check-in

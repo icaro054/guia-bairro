@@ -1,5 +1,7 @@
 import os
 
+from werkzeug.exceptions import RequestEntityTooLarge
+
 
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
@@ -7,6 +9,10 @@ ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 
 class MediaValidationError(ValueError):
     pass
+
+
+class MediaTooLargeError(RequestEntityTooLarge):
+    description = "A imagem deve ter no máximo 5 MB."
 
 
 class MediaConfigurationError(RuntimeError):
@@ -42,7 +48,7 @@ def upload_image(file_storage, uploader=None):
         original_position = 0
     data = stream.read(MAX_IMAGE_SIZE + 1)
     if len(data) > MAX_IMAGE_SIZE:
-        raise MediaValidationError("A imagem deve ter no máximo 5 MB.")
+        raise MediaTooLargeError()
     if _image_format(data) != ("jpg" if extension == "jpeg" else extension):
         raise MediaValidationError("O conteúdo da imagem não corresponde ao formato informado.")
     stream.seek(original_position)

@@ -5,7 +5,7 @@ import pytest
 from app.extensions import db
 from app.models.checkin_review import CheckinReview
 from app.models.establishment import Establishment
-from app.services.media_service import MediaValidationError
+from app.services.media_service import MAX_IMAGE_SIZE, MediaValidationError
 
 
 def register(client, role, email, name):
@@ -103,6 +103,29 @@ def test_review_without_photo_returns_400_without_changing_summary(client, app):
         store = db.session.get(Establishment, establishment_id)
         assert store.avg_rating == 0
         assert store.reviews_count == 0
+
+
+def test_oversized_review_photo_returns_413(client):
+    merchant = register(client, "MERCHANT", "owner@example.com", "Proprietário")
+    register(client, "USER", "reviewer@example.com", "Avaliador")
+    response = client.post(
+        f"/api/establishments/{merchant['establishment']['id']}/reviews",
+        headers=auth(token_for(client, "reviewer@example.com")),
+        data={
+            "rating": "5",
+            "comment": "Boa experiência",
+            "photo": (
+                BytesIO(b"\x89PNG\r\n\x1a\n" + b"x" * MAX_IMAGE_SIZE),
+                "large.png",
+            ),
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 413
+    assert response.get_json() == {
+        "message": "A requisição excede o tamanho permitido."
+    }
 
 
 def test_invalid_photo_returns_establishment_photo_validation_error(client, monkeypatch):
