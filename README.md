@@ -4,7 +4,7 @@ Aplicação web para divulgação de estabelecimentos locais, com feed de postag
 
 ## Stack
 
-- **Back-end:** Python 3.12, Flask, SQLAlchemy, Flask-Migrate/Alembic, Flask-JWT-Extended e Flask-SocketIO com Eventlet.
+- **Back-end:** Python 3.12, Flask, SQLAlchemy, Flask-Migrate/Alembic, Flask-JWT-Extended e Flask-SocketIO em modo threading com `simple-websocket`.
 - **Dados:** PostgreSQL em produção; SQLite pode ser usado nos testes automatizados.
 - **Mídia:** Cloudinary para imagens de postagens, avaliações e check-ins.
 - **Front-end:** React, Vite, Tailwind CSS, React Router, Axios e `socket.io-client`.
@@ -85,4 +85,10 @@ Os arquivos `backend/.env.example` e `frontend/.env.example` contêm valores ilu
 5. No Static Site, configure `VITE_API_URL` com a URL HTTPS pública do Web Service (por exemplo, `https://guia-bairro-api.onrender.com`).
 6. Faça o deploy e confirme `GET /api/health`, a persistência após reinício, upload de imagem e conexão Socket.IO sobre HTTPS/WSS.
 
-O Blueprint configura a conexão PostgreSQL com `sslmode=require`, usa um worker Eventlet para WebSockets e executa `flask db upgrade` antes de iniciar o Gunicorn. O health check é `/api/health` e as rotas do SPA são reescritas para `/index.html`.
+O Blueprint configura a conexão PostgreSQL com `sslmode=require`, usa o worker `gthread` com 50 threads para WebSockets e executa as migrações antes de iniciar o Gunicorn. A partir do diretório `backend`, o comando de inicialização é:
+
+```sh
+flask --app wsgi db upgrade && gunicorn --worker-class gthread --workers 1 --threads 50 --bind 0.0.0.0:$PORT wsgi:app
+```
+
+O health check é `/api/health` e as rotas do SPA são reescritas para `/index.html`.

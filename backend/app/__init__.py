@@ -20,7 +20,6 @@ def create_app(config_object=None):
     cors.init_app(app, resources={r"/api/*": {"origins": frontend_origins}})
     socketio.init_app(
         app,
-        async_mode="eventlet",
         cors_allowed_origins=list(frontend_origins),
     )
 

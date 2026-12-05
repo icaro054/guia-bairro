@@ -3,7 +3,7 @@
 Este documento define as regras arquiteturais, tecnológicas e de segurança **imutáveis** do projeto **Guia do Bairro**. Qualquer agente de IA ou desenvolvedor deve respeitar estas diretrizes em todas as etapas de implementação.
 
 ## 1. Stack Tecnológica Obrigatória
-- **Backend:** Python 3.12+, Flask, SQLAlchemy (ORM), Flask-Migrate (Alembic), Flask-JWT-Extended, Flask-SocketIO, Flask-CORS, Gunicorn (`eventlet`).
+- **Backend:** Python 3.12+, Flask, SQLAlchemy (ORM), Flask-Migrate (Alembic), Flask-JWT-Extended, Flask-SocketIO em modo `threading` com `simple-websocket`, Flask-CORS, Gunicorn (`gthread`, 50 threads).
 - **Frontend:** React (Vite), Tailwind CSS (abordagem **Mobile-First**), React Router, Axios, `socket.io-client`, `react-easy-crop`.
 - **Banco de Dados:** PostgreSQL (local em desenvolvimento; Render Managed PostgreSQL em produção).
 - **Armazenamento de Mídia:** Cloudinary ou AWS S3 (nunca salvar imagens no disco local em produção, pois o filesystem do Render é efêmero).
