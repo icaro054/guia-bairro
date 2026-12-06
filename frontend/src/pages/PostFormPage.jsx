@@ -4,33 +4,8 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
+import { cropImage } from "../services/imageCrop";
 import { getPostImageError, maxPostImageSize } from "../services/media";
-
-function cropImage(imageUrl, area) {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = area.width;
-      canvas.height = area.height;
-      const context = canvas.getContext("2d");
-      if (!context) {
-        reject(new Error("Não foi possível recortar a imagem."));
-        return;
-      }
-      context.drawImage(image, area.x, area.y, area.width, area.height, 0, 0, area.width, area.height);
-      canvas.toBlob((blob) => {
-        if (!blob) {
-          reject(new Error("Não foi possível gerar a imagem recortada."));
-          return;
-        }
-        resolve(new File([blob], "post.jpg", { type: "image/jpeg" }));
-      }, "image/jpeg", 0.92);
-    };
-    image.onerror = () => reject(new Error("Não foi possível abrir a imagem selecionada."));
-    image.src = imageUrl;
-  });
-}
 
 export default function PostFormPage() {
   const { id } = useParams();
@@ -103,8 +78,7 @@ export default function PostFormPage() {
       const formData = new FormData();
       formData.append("caption", caption);
       if (imageFile) {
-        if (!croppedArea) throw new Error("Aguarde o carregamento da imagem antes de salvar.");
-        formData.append("image", await cropImage(imageUrl, croppedArea));
+        formData.append("image", await cropImage(imageUrl, croppedArea, imageFile));
       }
       if (editing) await api.put(`/api/posts/${id}`, formData);
       else await api.post("/api/posts", formData);

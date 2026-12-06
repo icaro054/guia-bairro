@@ -4,12 +4,14 @@ const apiBaseUrl = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "
 
 const api = axios.create({
   baseURL: apiBaseUrl,
-  headers: { "Content-Type": "application/json" },
 });
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("access_token");
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (typeof FormData !== "undefined" && config.data instanceof FormData) {
+    config.headers.delete("Content-Type");
+  }
   return config;
 });
 
